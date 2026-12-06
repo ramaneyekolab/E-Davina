@@ -1,9 +1,17 @@
 // ============================================================
-//  MON COURS v5 — Dessin corrigé + Mode Déplacer
+//  MON COURS v6 — Correction des boutons (onclick sécurisé)
 // ============================================================
 document.title = "JS OK";
 const $ = (id) => document.getElementById(id);
 const randomCode = () => Math.random().toString(36).substring(2, 8).toUpperCase();
+
+const PEER_CONFIG = {
+  debug: 1,
+  config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]}
+};
 
 // ============ ÉTAT GLOBAL ============
 let role = null, peer = null, conn = null, call = null;
@@ -54,6 +62,16 @@ function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 function getEduDB() { return JSON.parse(localStorage.getItem(EDU_KEY) || '{"exercises":[],"corrections":[],"responses":[]}'); }
 function saveEduDB(db) { localStorage.setItem(EDU_KEY, JSON.stringify(db)); }
 
+// ============ FONCTION SÉCURISÉE POUR LES BOUTONS ============
+function bindClick(id, callback) {
+  const el = $(id);
+  if (el) {
+    el.onclick = callback;
+  } else {
+    console.warn("⚠️ Bouton introuvable : #" + id);
+  }
+}
+
 // ============ LOBBY ============
 document.querySelectorAll('.role-buttons button').forEach(btn => {
   btn.onclick = async () => {
@@ -72,10 +90,10 @@ document.querySelectorAll('.role-buttons button').forEach(btn => {
     if (role === 'parent') {
       $('parentWait').classList.remove('hidden');
       $('parentPanelBtn').style.display = 'block';
-      $('createSessionBtn').onclick = createParentSession;
+      bindClick('createSessionBtn', createParentSession);
     } else {
       $('childJoin').classList.remove('hidden');
-      $('joinBtn').onclick = joinAsChild;
+      bindClick('joinBtn', joinAsChild);
     }
   };
 });
@@ -126,7 +144,7 @@ function createParentSession() {
     });
   });
 
-  $('copyCode').onclick = () => copyCode(myCode);
+  bindClick('copyCode', () => copyCode(myCode));
 }
 
 // ============ CONNEXION ENFANT ============
@@ -164,14 +182,6 @@ function joinAsChild() {
   });
 }
 
-const PEER_CONFIG = {
-  debug: 1,
-  config: { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]}
-};
-
 // ============ CONNEXION ÉTABLIE ============
 function setupConnection() {
   conn.on('open', () => {
@@ -195,12 +205,25 @@ function enterClassroom(code) {
 // ============================================================
 //  CANVAS
 // ============================================================
-const board = $('board');
-const ctx = board.getContext('2d');
+let board = null;
+let ctx = null;
 const viewport = $('canvasViewport');
 const world = $('canvasWorld');
 
 function initCanvas() {
+  if (!board) {
+    board = $('board');
+    if (!board) {
+      console.error("❌ Élément #board introuvable !");
+      return;
+    }
+    ctx = board.getContext('2d');
+    board.addEventListener('pointerdown', startDraw);
+    board.addEventListener('pointermove', moveDraw);
+    board.addEventListener('pointerup', endDraw);
+    board.addEventListener('pointercancel', endDraw);
+    board.addEventListener('pointerleave', endDraw);
+  }
   board.width = WORLD_W;
   board.height = WORLD_H;
   ctx.lineCap = 'round';
@@ -209,6 +232,7 @@ function initCanvas() {
 }
 
 function centerView() {
+  if (!viewport) return;
   const vw = viewport.clientWidth;
   const vh = viewport.clientHeight;
   viewport.scrollLeft = (WORLD_W * scale - vw) / 2;
@@ -217,64 +241,67 @@ function centerView() {
 
 // ============ ZOOM ============
 function applyZoom() {
+  if (!world) return;
   world.style.transform = `scale(${scale})`;
   world.style.width = (WORLD_W * scale) + 'px';
   world.style.height = (WORLD_H * scale) + 'px';
-  $('zoomLevel').textContent = Math.round(scale * 100) + '%';
+  if ($('zoomLevel')) $('zoomLevel').textContent = Math.round(scale * 100) + '%';
 }
 
-$('zoomIn').onclick = () => { scale = Math.min(maxScale, scale + 0.25); applyZoom(); };
-$('zoomOut').onclick = () => { scale = Math.max(minScale, scale - 0.25); applyZoom(); };
+bindClick('zoomIn', () => { scale = Math.min(maxScale, scale + 0.25); applyZoom(); });
+bindClick('zoomOut', () => { scale = Math.max(minScale, scale - 0.25); applyZoom(); });
 
-// ⭐ PINCEMENT 2 DOIGTS (fonctionne en mode dessin ET déplacement)
+// ⭐ PINCEMENT 2 DOIGTS
 let pinchStartDist = 0, pinchStartScale = 1, pinchCenter = { x:0, y:0 };
 let isPinching = false;
 
-viewport.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2) {
-    isPinching = true;
-    if (drawing) {
-      drawing = false;
-      currentStroke = null;
-      pendingPoints = [];
-      redrawAll();
+if (viewport) {
+  viewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      isPinching = true;
+      if (drawing) {
+        drawing = false;
+        currentStroke = null;
+        pendingPoints = [];
+        redrawAll();
+      }
+      const t1 = e.touches[0], t2 = e.touches[1];
+      pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      pinchStartScale = scale;
+      const r = viewport.getBoundingClientRect();
+      pinchCenter = {
+        x: (t1.clientX + t2.clientX) / 2 - r.left,
+        y: (t1.clientY + t2.clientY) / 2 - r.top
+      };
     }
-    const t1 = e.touches[0], t2 = e.touches[1];
-    pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-    pinchStartScale = scale;
-    const r = viewport.getBoundingClientRect();
-    pinchCenter = {
-      x: (t1.clientX + t2.clientX) / 2 - r.left,
-      y: (t1.clientY + t2.clientY) / 2 - r.top
-    };
-  }
-}, { passive: true });
+  }, { passive: true });
 
-viewport.addEventListener('touchmove', (e) => {
-  if (e.touches.length === 2 && isPinching) {
-    e.preventDefault();
-    const t1 = e.touches[0], t2 = e.touches[1];
-    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-    const ratio = dist / pinchStartDist;
-    const newScale = Math.max(minScale, Math.min(maxScale, pinchStartScale * ratio));
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && isPinching) {
+      e.preventDefault();
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const ratio = dist / pinchStartDist;
+      const newScale = Math.max(minScale, Math.min(maxScale, pinchStartScale * ratio));
 
-    const worldX = (viewport.scrollLeft + pinchCenter.x) / scale;
-    const worldY = (viewport.scrollTop + pinchCenter.y) / scale;
+      const worldX = (viewport.scrollLeft + pinchCenter.x) / scale;
+      const worldY = (viewport.scrollTop + pinchCenter.y) / scale;
 
-    scale = newScale;
-    applyZoom();
+      scale = newScale;
+      applyZoom();
 
-    viewport.scrollLeft = worldX * scale - pinchCenter.x;
-    viewport.scrollTop = worldY * scale - pinchCenter.y;
-  }
-}, { passive: false });
+      viewport.scrollLeft = worldX * scale - pinchCenter.x;
+      viewport.scrollTop = worldY * scale - pinchCenter.y;
+    }
+  }, { passive: false });
 
-viewport.addEventListener('touchend', (e) => {
-  if (e.touches.length < 2) {
-    isPinching = false;
-    pinchStartDist = 0;
-  }
-}, { passive: true });
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) {
+      isPinching = false;
+      pinchStartDist = 0;
+    }
+  }, { passive: true });
+}
 
 // ============ OUTILS ============
 function setTool(t) {
@@ -282,48 +309,49 @@ function setTool(t) {
   compassMode = false;
   rulerMode = false;
   panMode = false;
-  viewport.classList.remove('pan-mode');
+  if (viewport) viewport.classList.remove('pan-mode');
   document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
   const ids = { pen:'penBtn', eraser:'eraserBtn', text:'textBtn', pointer:'pointerBtn',
                 ruler:'rulerBtn', compass:'compassBtn', letter:'letterBtn', paper:'paperBtn',
                 pan:'panBtn' };
-  if (ids[t]) $(ids[t]).classList.add('active');
+  if (ids[t] && $(ids[t])) $(ids[t]).classList.add('active');
 }
 
-$('penBtn').onclick = () => setTool('pen');
-$('eraserBtn').onclick = () => setTool('eraser');
-$('textBtn').onclick = () => setTool('text');
-$('pointerBtn').onclick = () => setTool('pointer');
+bindClick('penBtn', () => setTool('pen'));
+bindClick('eraserBtn', () => setTool('eraser'));
+bindClick('textBtn', () => setTool('text'));
+bindClick('pointerBtn', () => setTool('pointer'));
 
 // ⭐ MODE DÉPLACEMENT
-$('panBtn').onclick = () => {
+bindClick('panBtn', () => {
   panMode = true;
   compassMode = false;
   rulerMode = false;
-  viewport.classList.add('pan-mode');
+  if (viewport) viewport.classList.add('pan-mode');
   document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
-  $('panBtn').classList.add('active');
+  if ($('panBtn')) $('panBtn').classList.add('active');
   showToast('✋ Mode déplacement : glisse pour bouger le tableau');
-};
+});
 
-$('rulerBtn').onclick = () => {
+bindClick('rulerBtn', () => {
   setTool('ruler');
   rulerMode = true;
   showToast('📏 Règle : touche le départ, glisse vers l\'arrivée');
-};
-$('compassBtn').onclick = () => {
+});
+bindClick('compassBtn', () => {
   setTool('compass');
   compassMode = true;
   showToast('🧭 Compas : touche le centre, éloigne ton doigt');
-};
-$('letterBtn').onclick = () => {
+});
+bindClick('letterBtn', () => {
   const letter = prompt('Quelle lettre veux-tu apprendre ? (ex: A, b, 3)');
   if (letter && letter.length === 1) {
     sendData({ type: 'stroke-begin', data: { color: '#1e293b', size: 6, point: { x: 200, y: 200 } } });
     animateLetterRealtime(letter.toUpperCase(), 200, 200, 250);
   }
-};
-$('paperBtn').onclick = () => {
+});
+bindClick('paperBtn', () => {
+  if (!world) return;
   if (world.classList.contains('paper-seyes')) {
     world.classList.remove('paper-seyes');
     world.classList.add('paper-simple');
@@ -335,7 +363,7 @@ $('paperBtn').onclick = () => {
     world.classList.add('paper-seyes');
     showToast('📄 Papier Seyes (CP)');
   }
-};
+});
 
 document.querySelectorAll('.color-dot').forEach(dot => {
   dot.onclick = () => {
@@ -346,23 +374,25 @@ document.querySelectorAll('.color-dot').forEach(dot => {
   };
 });
 
-$('undoBtn').onclick = () => { strokes.pop(); redrawAll(); sendData({ type: 'undo' }); };
-$('clearBtn').onclick = () => {
+bindClick('undoBtn', () => { strokes.pop(); redrawAll(); sendData({ type: 'undo' }); });
+bindClick('clearBtn', () => {
   if (!confirm('Effacer tout le tableau ?')) return;
-  ctx.clearRect(0, 0, board.width, board.height);
+  if (ctx && board) ctx.clearRect(0, 0, board.width, board.height);
   strokes = [];
   sendData({ type: 'clear' });
-};
-$('saveBtn').onclick = () => {
+});
+bindClick('saveBtn', () => {
+  if (!board) return;
   const a = document.createElement('a');
   a.download = `cours-${Date.now()}.png`;
   a.href = board.toDataURL('image/png');
   a.click();
   showToast('💾 Image sauvegardée');
-};
+});
 
 // ============ POSITION DANS LE MONDE ============
 function getPos(e) {
+  if (!board) return { x: 0, y: 0 };
   const r = board.getBoundingClientRect();
   const p = e.touches ? e.touches[0] : (e.changedTouches ? e.changedTouches[0] : e);
   const x = (p.clientX - r.left) / scale;
@@ -374,7 +404,7 @@ function getPos(e) {
 //  DESSIN TEMPS RÉEL
 // ============================================================
 function startDraw(e) {
-  if (panMode) return;   // ⭐ en mode déplacement : on ne dessine pas
+  if (panMode) return;
   if (!canDraw) return showToast('🙋 Demande la main à Papa/Maman');
   if (compassMode) return startCompass(e);
   if (rulerMode) return startRuler(e);
@@ -410,7 +440,7 @@ function startDraw(e) {
 }
 
 function moveDraw(e) {
-  if (panMode) return;   // ⭐
+  if (panMode) return;
   if (compassMode && drawing) return moveCompass(e);
   if (rulerMode && drawing) return moveRuler(e);
   if (!drawing || !currentStroke) return;
@@ -421,6 +451,7 @@ function moveDraw(e) {
   currentStroke.points.push(pos);
   pendingPoints.push(pos);
 
+  if (!ctx) return;
   ctx.strokeStyle = currentStroke.color;
   ctx.lineWidth = currentStroke.size;
   ctx.lineCap = 'round';
@@ -439,7 +470,7 @@ function moveDraw(e) {
 }
 
 function endDraw(e) {
-  if (panMode) return;   // ⭐
+  if (panMode) return;
   if (compassMode && drawing) return endCompass(e);
   if (rulerMode && drawing) return endRuler(e);
   if (!drawing) return;
@@ -457,12 +488,6 @@ function endDraw(e) {
   currentStroke = null;
 }
 
-board.addEventListener('pointerdown', startDraw);
-board.addEventListener('pointermove', moveDraw);
-board.addEventListener('pointerup', endDraw);
-board.addEventListener('pointercancel', endDraw);
-board.addEventListener('pointerleave', endDraw);
-
 // ============================================================
 //  RÉCEPTION
 // ============================================================
@@ -473,6 +498,7 @@ function handleIncoming(msg) {
     case 'stroke-begin': {
       const d = msg.data;
       remoteStroke = { type: 'line', color: d.color, size: d.size, points: [d.point] };
+      if (!ctx) break;
       ctx.strokeStyle = d.color;
       ctx.lineWidth = d.size;
       ctx.lineCap = 'round';
@@ -482,7 +508,7 @@ function handleIncoming(msg) {
       break;
     }
     case 'stroke-points': {
-      if (!remoteStroke) break;
+      if (!remoteStroke || !ctx) break;
       for (const p of msg.data.points) {
         const prev = remoteStroke.points[remoteStroke.points.length - 1];
         ctx.beginPath();
@@ -540,7 +566,7 @@ function handleIncoming(msg) {
       drawStroke(msg.data);
       break;
     case 'clear':
-      ctx.clearRect(0, 0, board.width, board.height);
+      if (ctx && board) ctx.clearRect(0, 0, board.width, board.height);
       strokes = [];
       break;
     case 'undo':
@@ -580,7 +606,7 @@ function handleIncoming(msg) {
       showToast('🔓 Papa t\'autorise à dessiner');
       break;
     case 'force-clear-board':
-      ctx.clearRect(0, 0, board.width, board.height);
+      if (ctx && board) ctx.clearRect(0, 0, board.width, board.height);
       strokes = [];
       break;
     case 'force-kick':
@@ -620,7 +646,7 @@ function endCompass() {
   redrawAll();
 }
 function drawCompassPreview(center, radius) {
-  if (!center || radius < 5) return;
+  if (!center || radius < 5 || !ctx) return;
   ctx.save();
   ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 2;
@@ -642,7 +668,7 @@ function drawCompassPreview(center, radius) {
   ctx.restore();
 }
 function drawCompassPreviewRemote(rc) {
-  if (!rc || rc.radius < 5) return;
+  if (!rc || rc.radius < 5 || !ctx) return;
   ctx.save();
   ctx.strokeStyle = rc.color;
   ctx.lineWidth = rc.size;
@@ -685,6 +711,7 @@ function endRuler() {
   redrawAll();
 }
 function drawRulerLine(r) {
+  if (!ctx) return;
   ctx.save();
   ctx.strokeStyle = r.color;
   ctx.lineWidth = r.size;
@@ -695,6 +722,7 @@ function drawRulerLine(r) {
   ctx.stroke();
   const dx = r.x2 - r.x1, dy = r.y2 - r.y1;
   const len = Math.hypot(dx, dy);
+  if (len === 0) { ctx.restore(); return; }
   const ux = dx / len, uy = dy / len;
   ctx.strokeStyle = '#ef4444';
   ctx.lineWidth = 1;
@@ -711,6 +739,7 @@ function drawRulerLine(r) {
 
 // ============ DESSIN DU STROKE ============
 function drawStroke(s) {
+  if (!ctx) return;
   if (s.type === 'compass-circle') {
     ctx.strokeStyle = s.color;
     ctx.lineWidth = s.size;
@@ -733,6 +762,7 @@ function drawStroke(s) {
 }
 
 function redrawAll() {
+  if (!ctx || !board) return;
   ctx.clearRect(0, 0, board.width, board.height);
   strokes.forEach(drawStroke);
 }
@@ -740,6 +770,7 @@ function redrawAll() {
 // ============ POINTEUR ============
 function showPointerAtWorld(x, y) {
   const dot = $('pointerDot');
+  if (!dot) return;
   dot.classList.remove('hidden');
   dot.style.left = (x * scale) + 'px';
   dot.style.top = (y * scale) + 'px';
@@ -774,12 +805,14 @@ async function animateLetterRealtime(letter, startX, startY, size = 200) {
     stroke.points.push(p);
     if (i > 0) {
       const prev = points[i - 1];
-      ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.size;
-      ctx.beginPath();
-      ctx.moveTo(prev.x, prev.y);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
+      if (ctx) {
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.size;
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
     }
     sendData({ type: 'stroke-points', data: { points: [p] } });
     await new Promise(r => setTimeout(r, 15));
@@ -789,7 +822,7 @@ async function animateLetterRealtime(letter, startX, startY, size = 200) {
 }
 
 // ============ FOND (upload) ============
-$('uploadBtn').onclick = () => {
+bindClick('uploadBtn', () => {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
@@ -807,25 +840,29 @@ $('uploadBtn').onclick = () => {
     reader.readAsDataURL(file);
   };
   input.click();
-};
+});
 
 function setBackground(url) {
   const img = $('bgImage');
+  if (!img) return;
   img.src = url;
   img.classList.remove('hidden');
-  $('removeBgBtn').style.display = 'flex';
+  if ($('removeBgBtn')) $('removeBgBtn').style.display = 'flex';
 }
 
-$('removeBgBtn').onclick = () => {
+bindClick('removeBgBtn', () => {
   clearBackground();
   sendData({ type: 'clear-background' });
   showToast('🖼️ Photo enlevée');
-};
+});
 
 function clearBackground() {
-  $('bgImage').classList.add('hidden');
-  $('bgImage').src = '';
-  $('removeBgBtn').style.display = 'none';
+  const img = $('bgImage');
+  if (img) {
+    img.classList.add('hidden');
+    img.src = '';
+  }
+  if ($('removeBgBtn')) $('removeBgBtn').style.display = 'none';
 }
 
 // ============ CAMÉRA ============
@@ -837,7 +874,7 @@ async function switchCamera() {
       video: { facingMode: currentFacingMode, width: 1280, height: 720 },
       audio: true
     });
-    $('localVideo').srcObject = localStream;
+    if ($('localVideo')) $('localVideo').srcObject = localStream;
     if (call && call.peerConnection) {
       const sender = call.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
       if (sender) sender.replaceTrack(localStream.getVideoTracks()[0]);
@@ -847,10 +884,10 @@ async function switchCamera() {
     showToast('❌ Impossible de changer');
   }
 }
-$('switchCamBtn').onclick = switchCamera;
+bindClick('switchCamBtn', switchCamera);
 
 // ============ PHOTO ============
-$('photoBtn').onclick = async () => {
+bindClick('photoBtn', async () => {
   if (!localStream) return showToast('❌ Caméra non disponible');
   const videoTrack = localStream.getVideoTracks()[0];
   try {
@@ -873,30 +910,40 @@ $('photoBtn').onclick = async () => {
     sendData({ type: 'background', data: { url } });
     showToast('📸 Photo ajoutée au tableau');
   }
-};
+});
 
 // ============ MIC/CAM TOGGLE ============
 function updateMicUI(enabled) {
-  $('micBtn').classList.toggle('off', !enabled);
-  $('micBtn').querySelector('.icon').textContent = enabled ? '🎤' : '🔇';
+  const btn = $('micBtn');
+  if (!btn) return;
+  btn.classList.toggle('off', !enabled);
+  const icon = btn.querySelector('.icon');
+  if (icon) icon.textContent = enabled ? '🎤' : '🔇';
 }
 function updateCamUI(enabled) {
-  $('camBtn').classList.toggle('off', !enabled);
-  $('camBtn').querySelector('.icon').textContent = enabled ? '📷' : '🚫';
+  const btn = $('camBtn');
+  if (!btn) return;
+  btn.classList.toggle('off', !enabled);
+  const icon = btn.querySelector('.icon');
+  if (icon) icon.textContent = enabled ? '📷' : '🚫';
 }
 
-$('micBtn').onclick = () => {
+bindClick('micBtn', () => {
   if (!localStream) return;
   const t = localStream.getAudioTracks()[0];
-  t.enabled = !t.enabled;
-  updateMicUI(t.enabled);
-};
-$('camBtn').onclick = () => {
+  if (t) {
+    t.enabled = !t.enabled;
+    updateMicUI(t.enabled);
+  }
+});
+bindClick('camBtn', () => {
   if (!localStream) return;
   const t = localStream.getVideoTracks()[0];
-  t.enabled = !t.enabled;
-  updateCamUI(t.enabled);
-};
+  if (t) {
+    t.enabled = !t.enabled;
+    updateCamUI(t.enabled);
+  }
+});
 
 // ============ RÉACTIONS ============
 document.querySelectorAll('.reaction').forEach(b => {
@@ -907,12 +954,14 @@ document.querySelectorAll('.reaction').forEach(b => {
   };
 });
 function floatEmoji(emoji) {
+  const layer = $('reactionLayer');
+  if (!layer) return;
   const el = document.createElement('div');
   el.className = 'float-emoji';
   el.textContent = emoji;
   el.style.left = (20 + Math.random() * 60) + '%';
   el.style.bottom = '20%';
-  $('reactionLayer').appendChild(el);
+  layer.appendChild(el);
   setTimeout(() => el.remove(), 2500);
 }
 
@@ -922,24 +971,25 @@ function sendData(obj) {
 }
 
 // ============ CONTRÔLE PARENTAL ============
-$('parentPanelBtn').onclick = () => $('parentPanel').classList.remove('hidden');
-$('closeParentPanel').onclick = () => $('parentPanel').classList.add('hidden');
+bindClick('parentPanelBtn', () => { if ($('parentPanel')) $('parentPanel').classList.remove('hidden'); });
+bindClick('closeParentPanel', () => { if ($('parentPanel')) $('parentPanel').classList.add('hidden'); });
 
-$('cutChildMic').onclick = () => { sendData({ type: 'force-mic-off' }); showToast('🎤 Micro enfant coupé'); };
-$('cutChildCam').onclick = () => { sendData({ type: 'force-cam-off' }); showToast('📷 Caméra enfant coupée'); };
-$('lockChildDraw').onclick = () => { sendData({ type: 'force-lock-draw' }); showToast('🔒 Dessin enfant bloqué'); };
-$('unlockChildDraw').onclick = () => { sendData({ type: 'force-unlock-draw' }); showToast('🔓 Dessin enfant autorisé'); };
-$('clearChildBoard').onclick = () => { sendData({ type: 'force-clear-board' }); showToast('🧹 Tableau enfant effacé'); };
-$('kickChild').onclick = () => {
+bindClick('cutChildMic', () => { sendData({ type: 'force-mic-off' }); showToast('🎤 Micro enfant coupé'); });
+bindClick('cutChildCam', () => { sendData({ type: 'force-cam-off' }); showToast('📷 Caméra enfant coupée'); });
+bindClick('lockChildDraw', () => { sendData({ type: 'force-lock-draw' }); showToast('🔒 Dessin enfant bloqué'); });
+bindClick('unlockChildDraw', () => { sendData({ type: 'force-unlock-draw' }); showToast('🔓 Dessin enfant autorisé'); });
+bindClick('clearChildBoard', () => { sendData({ type: 'force-clear-board' }); showToast('🧹 Tableau enfant effacé'); });
+bindClick('kickChild', () => {
   if (confirm('Déconnecter l\'enfant ?')) {
     sendData({ type: 'force-kick' });
     showToast('🚪 Enfant déconnecté');
   }
-};
+});
 
 // ============ DÉTECTION SORTIE ============
 let lastHiddenTime = null;
 document.addEventListener('visibilitychange', () => {
+  if (role !== 'child') return;
   if (document.visibilityState === 'hidden') {
     lastHiddenTime = Date.now();
   } else if (document.visibilityState === 'visible' && lastHiddenTime) {
@@ -1014,7 +1064,7 @@ function renderExercises() {
   if (role === 'parent') {
     html += '<button class="btn-big btn-parent" onclick="newExercise()" style="margin-top:12px">➕ Nouvel exercice</button>';
   }
-  $('exercisesList').innerHTML = html;
+  if ($('exercisesList')) $('exercisesList').innerHTML = html;
 }
 
 window.newExercise = () => {
@@ -1040,24 +1090,24 @@ window.addCorrection = (exId) => {
   renderExercises();
 };
 
-$('exercisesBtn').onclick = () => {
+bindClick('exercisesBtn', () => {
   renderExercises();
-  $('exercisesPanel').classList.remove('hidden');
-};
-$('closeExercises').onclick = () => $('exercisesPanel').classList.add('hidden');
+  if ($('exercisesPanel')) $('exercisesPanel').classList.remove('hidden');
+});
+bindClick('closeExercises', () => { if ($('exercisesPanel')) $('exercisesPanel').classList.add('hidden'); });
 
 // ============ UI ============
-$('helpBtn').onclick = () => $('helpModal').classList.remove('hidden');
-$('closeHelp').onclick = () => $('helpModal').classList.add('hidden');
-$('quitBtn').onclick = () => { if (confirm('Quitter la session ?')) location.reload(); };
-$('toggleVideoBtn').onclick = () => {
-  $('videoPanel').classList.toggle('hidden');
-};
-$('resetViewBtn').onclick = () => {
+bindClick('helpBtn', () => { if ($('helpModal')) $('helpModal').classList.remove('hidden'); });
+bindClick('closeHelp', () => { if ($('helpModal')) $('helpModal').classList.add('hidden'); });
+bindClick('quitBtn', () => { if (confirm('Quitter la session ?')) location.reload(); });
+bindClick('toggleVideoBtn', () => {
+  if ($('videoPanel')) $('videoPanel').classList.toggle('hidden');
+});
+bindClick('resetViewBtn', () => {
   scale = 1;
   applyZoom();
   centerView();
-};
+});
 
 function copyCode(code) {
   if (navigator.clipboard) {
@@ -1075,6 +1125,7 @@ function copyCode(code) {
 
 function showToast(msg, ms = 2800) {
   const t = $('toast');
+  if (!t) return;
   t.textContent = msg;
   t.classList.remove('hidden');
   clearTimeout(window._tt);
