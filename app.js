@@ -1125,3 +1125,19 @@ function showToast(msg, ms = 2800) {
   clearTimeout(window._tt);
   window._tt = setTimeout(() => t.classList.add('hidden'), ms);
 }
+$('resetViewBtn').onclick = () => {
+  const boardPanel = $('boardPanel');
+  if (!document.fullscreenElement) {
+    if (boardPanel.requestFullscreen) {
+      boardPanel.requestFullscreen();
+    } else if (boardPanel.webkitRequestFullscreen) {
+      boardPanel.webkitRequestFullscreen();
+    }
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
+};
