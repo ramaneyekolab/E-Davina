@@ -887,30 +887,24 @@ async function switchCamera() {
 bindClick('switchCamBtn', switchCamera);
 
 // ============ PHOTO ============
-bindClick('photoBtn', async () => {
-  if (!localStream) return showToast('❌ Caméra non disponible');
-  const videoTrack = localStream.getVideoTracks()[0];
+$('photoBtn').onclick = async () => {
+  const remoteVideo = $('remoteVideo');
+  if (!remoteVideo || remoteVideo.readyState < 2) return showToast('❌ Vidéo de l\'autre non disponible');
+  
   try {
-    const imageCapture = new ImageCapture(videoTrack);
-    const blob = await imageCapture.takePhoto();
-    const reader = new FileReader();
-    reader.onload = () => {
-      setBackground(reader.result);
-      sendData({ type: 'background', data: { url: reader.result } });
-      showToast('📸 Photo ajoutée au tableau');
-    };
-    reader.readAsDataURL(blob);
-  } catch (e) {
     const canvas = document.createElement('canvas');
-    canvas.width = $('localVideo').videoWidth;
-    canvas.height = $('localVideo').videoHeight;
-    canvas.getContext('2d').drawImage($('localVideo'), 0, 0);
+    canvas.width = remoteVideo.videoWidth;
+    canvas.height = remoteVideo.videoHeight;
+    canvas.getContext('2d').drawImage(remoteVideo, 0, 0);
     const url = canvas.toDataURL('image/jpeg');
+    
     setBackground(url);
     sendData({ type: 'background', data: { url } });
-    showToast('📸 Photo ajoutée au tableau');
+    showToast('📸 Image de l\'autre ajoutée au tableau');
+  } catch (e) {
+    showToast('❌ Impossible de capturer l\'image');
   }
-});
+};
 
 // ============ MIC/CAM TOGGLE ============
 function updateMicUI(enabled) {
