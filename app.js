@@ -136,7 +136,7 @@ function createParentSession() {
     else showToast('Erreur : ' + err.type);
   });
   peer.on('connection', (c) => { conn = c; setupConnection(); });
-  peer.on('q', (mediaCall) => {
+  peer.on('call', (mediaCall) => {
     mediaCall.answer(localStream);
     call = mediaCall;
     mediaCall.on('stream', (stream) => {
