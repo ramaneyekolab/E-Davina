@@ -150,7 +150,7 @@ function createParentSession() {
 // ============ CONNEXION ENFANT ============
 function joinAsChild() {
   const childName = $('childNameInput').value.trim();
-  const code = $('codeInput').value.trim();
+  const code = $('codeInput').value.trim().toLowerCase();
   if (!childName) return showToast('⚠️ Entre ton prénom');
   if (!code) return showToast('⚠️ Colle le code de papa');
 
