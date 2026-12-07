@@ -49,6 +49,7 @@ let remoteRuler = null;
 
 // ⭐ MODE DÉPLACEMENT
 let panMode = false;
+let syncTimer = null;
 
 // Photo
 let currentFacingMode = 'user';
@@ -135,7 +136,7 @@ function createParentSession() {
     else showToast('Erreur : ' + err.type);
   });
   peer.on('connection', (c) => { conn = c; setupConnection(); });
-  peer.on('call', (mediaCall) => {
+  peer.on('q', (mediaCall) => {
     mediaCall.answer(localStream);
     call = mediaCall;
     mediaCall.on('stream', (stream) => {
@@ -200,6 +201,7 @@ function enterClassroom(code) {
   $('classroom').classList.remove('hidden');
   $('roomName').textContent = '📚 ' + code;
   setTimeout(() => { initCanvas(); }, 100);
+  startSyncTimer();
 }
 
 // ============================================================
@@ -240,8 +242,23 @@ function centerView() {
 }
 
 // ============ ZOOM ============
+function sendSync() {
+  sendData({ type: 'sync-view', data: { scrollLeft: viewport.scrollLeft, scrollTop: viewport.scrollTop, scale: scale } });
+}
+
+function startSyncTimer() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    sendSync();
+    startSyncTimer();
+  }, 100);
+}
+
+viewport.addEventListener('scroll', () => { sendSync(); });
+
 function applyZoom() {
   if (!world) return;
+  if (window._syncingView) return;
   world.style.transform = `scale(${scale})`;
   world.style.width = (WORLD_W * scale) + 'px';
   world.style.height = (WORLD_H * scale) + 'px';
@@ -573,6 +590,17 @@ function handleIncoming(msg) {
       strokes.pop();
       redrawAll();
       break;
+    case 'sync-view':
+  if (viewport) {
+    const isSyncing = window._syncingView;
+    window._syncingView = true;
+    scale = msg.data.scale;
+    applyZoom();
+    viewport.scrollLeft = msg.data.scrollLeft;
+    viewport.scrollTop = msg.data.scrollTop;
+    setTimeout(() => { window._syncingView = false; }, 100);
+  }
+  break;
     case 'pointer':
       showPointerAtWorld(msg.data.x, msg.data.y);
       break;
