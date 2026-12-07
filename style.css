@@ -124,4 +124,7 @@ body { height: 100vh; overflow: hidden; background: #eef2ff; user-select: none; 
   .video-panel { width: 280px; }
   .video-wrap { height: 200px; }
   .role-buttons { flex-direction: row; }
+
+  .board-panel:fullscreen { width: 100vw; height: 100vh; border-radius: 0; }
+.board-panel:-webkit-full-screen { width: 100vw; height: 100vh; border-radius: 0; }
 }
