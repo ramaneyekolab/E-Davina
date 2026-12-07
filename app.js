@@ -254,7 +254,7 @@ function startSyncTimer() {
   }, 100);
 }
 
-viewport.addEventListener('scroll', () => { sendSync(); });
+//viewport.addEventListener('scroll', () => { sendSync(); });
 
 function applyZoom() {
   if (!world) return;
@@ -293,7 +293,7 @@ if (viewport) {
     }
   }, { passive: true });
 
-  viewport.addEventListener('touchmove', (e) => {
+/*  viewport.addEventListener('touchmove', (e) => {
     if (e.touches.length === 2 && isPinching) {
       e.preventDefault();
       const t1 = e.touches[0], t2 = e.touches[1];
@@ -310,8 +310,9 @@ if (viewport) {
       viewport.scrollLeft = worldX * scale - pinchCenter.x;
       viewport.scrollTop = worldY * scale - pinchCenter.y;
     }
-  }, { passive: false });
+  }, { passive: false });*/
 
+  
   viewport.addEventListener('touchend', (e) => {
     if (e.touches.length < 2) {
       isPinching = false;
@@ -340,6 +341,16 @@ bindClick('textBtn', () => setTool('text'));
 bindClick('pointerBtn', () => setTool('pointer'));
 
 // ⭐ MODE DÉPLACEMENT
+/*bindClick('panBtn', () => {
+  panMode = true;
+  compassMode = false;
+  rulerMode = false;
+  if (viewport) viewport.classList.add('pan-mode');
+  document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
+  if ($('panBtn')) $('panBtn').classList.add('active');
+  showToast('✋ Mode déplacement : glisse pour bouger le tableau');
+});*/
+
 bindClick('panBtn', () => {
   panMode = true;
   compassMode = false;
@@ -349,6 +360,31 @@ bindClick('panBtn', () => {
   if ($('panBtn')) $('panBtn').classList.add('active');
   showToast('✋ Mode déplacement : glisse pour bouger le tableau');
 });
+
+let isPanning = false;
+let startPanX = 0, startPanY = 0;
+let startScrollLeft = 0, startScrollTop = 0;
+
+viewport.addEventListener('pointerdown', (e) => {
+  if (!panMode) return;
+  isPanning = true;
+  startPanX = e.clientX;
+  startPanY = e.clientY;
+  startScrollLeft = viewport.scrollLeft;
+  startScrollTop = viewport.scrollTop;
+});
+
+viewport.addEventListener('pointermove', (e) => {
+  if (!isPanning || !panMode) return;
+  e.preventDefault();
+  const dx = e.clientX - startPanX;
+  const dy = e.clientY - startPanY;
+  viewport.scrollLeft = startScrollLeft - dx;
+  viewport.scrollTop = startScrollTop - dy;
+});
+
+viewport.addEventListener('pointerup', () => { isPanning = false; });
+viewport.addEventListener('pointercancel', () => { isPanning = false; });
 
 bindClick('rulerBtn', () => {
   setTool('ruler');
