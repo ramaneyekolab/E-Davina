@@ -5,11 +5,29 @@ document.title = "JS OK";
 const $ = (id) => document.getElementById(id);
 const randomCode = () => Math.random().toString(36).substring(2, 8).toUpperCase();
 
-const PEER_CONFIG = {
+/*const PEER_CONFIG = {
   debug: 1,
   config: { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' }
+  ]}
+};*/
+
+const PEER_CONFIG = {
+  debug: 1,
+  config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    }
   ]}
 };
 
