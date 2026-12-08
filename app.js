@@ -201,7 +201,7 @@ function enterClassroom(code) {
   $('classroom').classList.remove('hidden');
   $('roomName').textContent = '📚 ' + code;
   setTimeout(() => { initCanvas(); }, 100);
-  startSyncTimer();
+ // startSyncTimer();
 }
 
 // ============================================================
@@ -374,6 +374,15 @@ viewport.addEventListener('pointerdown', (e) => {
   startScrollTop = viewport.scrollTop;
 });
 
+/*viewport.addEventListener('pointermove', (e) => {
+  if (!isPanning || !panMode) return;
+  e.preventDefault();
+  const dx = e.clientX - startPanX;
+  const dy = e.clientY - startPanY;
+  viewport.scrollLeft = startScrollLeft - dx;
+  viewport.scrollTop = startScrollTop - dy;
+});*/
+
 viewport.addEventListener('pointermove', (e) => {
   if (!isPanning || !panMode) return;
   e.preventDefault();
@@ -381,6 +390,8 @@ viewport.addEventListener('pointermove', (e) => {
   const dy = e.clientY - startPanY;
   viewport.scrollLeft = startScrollLeft - dx;
   viewport.scrollTop = startScrollTop - dy;
+  
+  sendData({ type: 'sync-view', data: { scrollLeft: viewport.scrollLeft, scrollTop: viewport.scrollTop, scale: scale } });
 });
 
 viewport.addEventListener('pointerup', () => { isPanning = false; });
@@ -514,12 +525,19 @@ function moveDraw(e) {
   ctx.lineTo(pos.x, pos.y);
   ctx.stroke();
 
-  const now = performance.now();
+/*  const now = performance.now();
   if (now - lastSendTime >= SEND_INTERVAL && pendingPoints.length > 0) {
     sendData({ type: 'stroke-points', data: { points: pendingPoints } });
     pendingPoints = [];
     lastSendTime = now;
-  }
+  }*/
+
+  const now = performance.now();
+if (pendingPoints.length > 0) {
+  sendData({ type: 'stroke-points', data: { points: pendingPoints } });
+  pendingPoints = [];
+  lastSendTime = now;
+}
 }
 
 function endDraw(e) {
@@ -560,7 +578,7 @@ function handleIncoming(msg) {
       ctx.moveTo(d.point.x, d.point.y);
       break;
     }
-    case 'stroke-points': {
+  /*  case 'stroke-points': {
       if (!remoteStroke || !ctx) break;
       for (const p of msg.data.points) {
         const prev = remoteStroke.points[remoteStroke.points.length - 1];
@@ -571,7 +589,21 @@ function handleIncoming(msg) {
         remoteStroke.points.push(p);
       }
       break;
-    }
+    }*/
+
+      case 'stroke-points': {
+  if (!remoteStroke || !ctx) break;
+  for (const p of msg.data.points) {
+    const prev = remoteStroke.points[remoteStroke.points.length - 1];
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    remoteStroke.points.push(p);
+  }
+  break;
+}
+      
     case 'stroke-end': {
       if (remoteStroke && remoteStroke.points.length > 1) strokes.push(remoteStroke);
       remoteStroke = null;
