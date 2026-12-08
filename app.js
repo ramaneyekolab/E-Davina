@@ -161,7 +161,8 @@ function joinAsChild() {
   peer = new Peer(PEER_CONFIG);
   peer.on('open', () => {
     $('status').textContent = '🔗 Connexion...';
-    conn = peer.connect(code, { reliable: true });
+  //  conn = peer.connect(code, { reliable: true });
+    conn = peer.connect(code, { reliable: false, serialization: 'json' });
     conn.on('open', () => {
       enterClassroom(code);
       if (localStream) {
@@ -532,12 +533,15 @@ function moveDraw(e) {
     lastSendTime = now;
   }*/
 
-  const now = performance.now();
+/*  const now = performance.now();
 if (pendingPoints.length > 0) {
   sendData({ type: 'stroke-points', data: { points: pendingPoints } });
   pendingPoints = [];
   lastSendTime = now;
-}
+}*/
+sendData({ type: 'stroke-points', data: { points: [pos] } });
+pendingPoints = [];
+  
 }
 
 function endDraw(e) {
@@ -591,7 +595,7 @@ function handleIncoming(msg) {
       break;
     }*/
 
-      case 'stroke-points': {
+   /*   case 'stroke-points': {
   if (!remoteStroke || !ctx) break;
   for (const p of msg.data.points) {
     const prev = remoteStroke.points[remoteStroke.points.length - 1];
@@ -602,7 +606,20 @@ function handleIncoming(msg) {
     remoteStroke.points.push(p);
   }
   break;
-}
+}*/
+
+     case 'stroke-points': {
+  if (!remoteStroke || !ctx) break;
+  const p = msg.data.points[0];
+  if (!p) break;
+  const prev = remoteStroke.points[remoteStroke.points.length - 1];
+  ctx.beginPath();
+  ctx.moveTo(prev.x, prev.y);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  remoteStroke.points.push(p);
+  break;
+} 
       
     case 'stroke-end': {
       if (remoteStroke && remoteStroke.points.length > 1) strokes.push(remoteStroke);
