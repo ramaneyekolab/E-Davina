@@ -30,7 +30,7 @@ const randomCode = () => Math.random().toString(36).substring(2, 8).toUpperCase(
     }
   ]}
 };*/
-const iceServers = [
+/*const iceServers = [
   {
     urls: "stun:stun.relay.metered.ca:80",
   },
@@ -54,7 +54,7 @@ const iceServers = [
     username: "375f465eff63d30789699df0",
     credential: "wqn1POOiv5qUWPbM",
   },
-];
+];*/
 
 
 const iceServers = [
