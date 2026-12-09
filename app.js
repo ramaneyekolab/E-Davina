@@ -5,83 +5,36 @@ document.title = "JS OK";
 const $ = (id) => document.getElementById(id);
 const randomCode = () => Math.random().toString(36).substring(2, 8).toUpperCase();
 
-/*const PEER_CONFIG = {
+const PEER_CONFIG = {
   debug: 1,
-  config: { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]}
-};*/
-
-/*const PEER_CONFIG = {
-  debug: 1,
-  config: { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    }
-  ]}
-};*/
-/*const iceServers = [
-  {
-    urls: "stun:stun.relay.metered.ca:80",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:80",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:80?transport=tcp",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:443",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turns:global.relay.metered.ca:443?transport=tcp",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-];*/
-
-
-const iceServers = [
-  {
-    urls: "stun:stun.relay.metered.ca:80",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:80",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:80?transport=tcp",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turn:global.relay.metered.ca:443",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-  {
-    urls: "turns:global.relay.metered.ca:443?transport=tcp",
-    username: "375f465eff63d30789699df0",
-    credential: "wqn1POOiv5qUWPbM",
-  },
-];
+  config: {
+    iceServers: [
+      {
+        urls: "stun:stun.relay.metered.ca:80",
+      },
+      {
+        urls: "turn:global.relay.metered.ca:80",
+        username: "375f465eff63d30789699df0",
+        credential: "wqn1POOiv5qUWPbM",
+      },
+      {
+        urls: "turn:global.relay.metered.ca:80?transport=tcp",
+        username: "375f465eff63d30789699df0",
+        credential: "wqn1POOiv5qUWPbM",
+      },
+      {
+        urls: "turn:global.relay.metered.ca:443",
+        username: "375f465eff63d30789699df0",
+        credential: "wqn1POOiv5qUWPbM",
+      },
+      {
+        urls: "turns:global.relay.metered.ca:443?transport=tcp",
+        username: "375f465eff63d30789699df0",
+        credential: "wqn1POOiv5qUWPbM",
+      },
+    ]
+  }
+};
 
 // ============ ÉTAT GLOBAL ============
 let role = null, peer = null, conn = null, call = null;
